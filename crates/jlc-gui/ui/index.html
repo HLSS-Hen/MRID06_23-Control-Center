@@ -533,6 +533,14 @@ $$('.num').forEach((box) => {
     // "—" is a stand-in for a value that does not exist: select it on focus so
     // typing replaces the mark instead of appending to it.
     inp.addEventListener('focus', () => { if (isUnknown(inp)) inp.select(); });
+    // Editing is local until the box is committed: a value reaches the hardware
+    // on blur, on Enter, or from the − / + buttons — never per keystroke.
+    // Enter is turned into a blur so both paths run exactly one commit.
+    inp.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      inp.blur();
+    });
     inp.addEventListener('change', () => {
       if (isUnknown(inp)) return;        // still unknown: nothing to normalise
       inp.value = fmtNum(inp, parseNum(inp));
@@ -623,8 +631,9 @@ $('bat-limit').addEventListener('input', () => setText('bat-limit-val', $('bat-l
 $('bat-limit').addEventListener('change', () => call('battery_set_limit', { percent: Number($('bat-limit').value) }));
 
 // Keyboard backlight
-let kbTimer = null;
-$('kb-bright').addEventListener('input', () => { clearTimeout(kbTimer); kbTimer = setTimeout(() => call('rgb_set', { brightness: Number($('kb-bright').value) }, { quiet: true, noState: true }), 180); });
+// Keyboard backlight brightness: the slider only previews while dragging, the
+// write happens when it is released (same rule as the fan/battery sliders).
+$('kb-bright').addEventListener('change', () => call('rgb_set', { brightness: Number($('kb-bright').value) }, { quiet: true, noState: true }));
 // The swatch is a proxy for the native colour input: clicking it opens the
 // system picker directly (no intermediate palette).
 const kbSwatch = $('kb-swatch'), kbColor = $('kb-color-input');
