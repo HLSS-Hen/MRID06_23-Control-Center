@@ -1,6 +1,6 @@
 # 蛟龙游戏控制中心（图形界面）使用与测试
 
-`jlc-gui` 是 Tauri 2 + WebView2 的单窗口界面，覆盖 `jlc-cli` 的全部控制与监控能力，
+`jlc-gui` 是 Tauri 2 + WebView2 的单窗口界面，覆盖 `jlc-core` 暴露的全部控制与监控能力，
 用于替代已停更的 WPF 控制中心做日常测试。
 
 ## 启动
@@ -373,7 +373,7 @@ Brightness(18) bytes[4..8] = [0, 0, 0, 0] # Off
 以前只能输入正值（`u32` + HTML `min=0`），负值在三个环节都会被挡掉。现在全链路
 改为 `i32`：
 
-* CLI：`jiaolong power co -20`（也可 `--offset=-20`）
+* 界面：CPU 卡片「电压调节」输入框填 `-20`
 * GUI：输入框 `-50..50`
 * 编码：`value = 0x100000 + offset`，负数即 `0x100000 - |offset|`，与 UX TU / RyzenAdj 一致
 
@@ -419,7 +419,7 @@ GPU 卡片仍显示**实测功耗（W）**。性能模式对 enforced 上限的�
 2. `性能模式` 依次点安静/均衡/狂飙，观察 **CPU 功耗墙** 应在 1–3 秒内落到上表
    （分段刷新）；GPU 卡片里的实测功耗会随负载变化。
 3. `键盘背光`点“关闭”→ 亮度 0；点“白光恒亮”→ Fixed + 白色 + 亮度 3。
-   按机身 Fn 关闭快捷键后，`jiaolong rgb raw` 应读到 Mode=2、Color=FF FF FF、Brightness=0。
+   按机身 Fn 关闭快捷键后，`jlc_core::wmi::Wmi::rgb_state()` 应读到 Mode=2、Color=FF FF FF、Brightness=0。
 4. `SMU 调参` 的 Curve Optimizer 输入 `-20` → 写 CO，日志应显示 `-20`。
 5. `Windows 电源` 观察“实际状态”里的电源模式；点三个按钮后应同步。
 6. 在任何输入框改数字后**先别点应用**，等 5–10 秒确认没有被刷新掉。

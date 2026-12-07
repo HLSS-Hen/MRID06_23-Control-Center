@@ -1,5 +1,8 @@
 # 真机验证记录
 
+> 本文是历史验证记录：其中的 `jiaolong ...` 命令来自已移除的 `jlc-cli`。
+> 那些能力现在只在 `jlc-core` 里、由 GUI 调用，命令本身不再可用。
+
 环境：MECHREVO 蛟龙 MRID6 / Ryzen 9 7940HX / RTX 4070 Laptop / BIOS MRID6_23_V35 /
 Windows 11 / PawnIO 2.2.0.0。所有命令以管理员身份执行（UAC 提权）。
 

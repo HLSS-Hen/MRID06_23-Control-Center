@@ -166,7 +166,7 @@ pub(crate) fn ntstatus_message(raw: u32) -> String {
 impl fmt::Display for ElevationHint {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(
-            "需要管理员权限。请以管理员身份运行终端后重试，或使用 `jiaolong elevate` 重新拉起。",
+            "需要管理员权限。请以管理员身份重新运行本程序。",
         )
     }
 }

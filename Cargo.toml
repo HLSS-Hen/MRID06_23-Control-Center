@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/jlc-core", "crates/jlc-cli", "crates/jlc-gui"]
+members = ["crates/jlc-core", "crates/jlc-gui"]
 
 [workspace.package]
 version = "0.1.0"
@@ -12,7 +12,6 @@ license = "MIT OR Apache-2.0"
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-clap = { version = "4", features = ["derive", "env"] }
 libloading = "0.9"
 tauri = { version = "2", default-features = false, features = [
     "wry",
@@ -44,7 +43,11 @@ windows = { version = "0.62", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 
+# 最高级别优化：全量 LTO + 单代码生成单元 + 去符号。
+# 没有加 `-C target-cpu=native`：那会把二进制绑死在这颗 Zen4 上，换机器可能直接非法指令。
 [profile.release]
 opt-level = 3
-lto = "thin"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
 strip = true

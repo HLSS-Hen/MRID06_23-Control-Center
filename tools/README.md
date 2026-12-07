@@ -34,9 +34,8 @@ python tools/build-ui.py
 ## 重新构建并发布
 
 ```bash
-cargo build --release -p jlc-gui -p jlc-cli
+cargo build --release -p jlc-gui
 copy target\release\jlc-gui.exe dist\
-copy target\release\jiaolong.exe dist\
 ```
 
 > 改了 `icons/` 里的图标后，`cargo build` 不一定重新嵌入 exe 资源（tauri-build 会缓存）。

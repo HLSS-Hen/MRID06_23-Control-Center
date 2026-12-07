@@ -1,6 +1,7 @@
 # 验证证据
 
-由 `E:\Temp\jiaolong-rs\target\release\jiaolong.exe` 以管理员权限生成。
+由当时尚未移除的 `jiaolong.exe`（`jlc-cli`）以管理员权限生成；CLI 现已移除，
+这些文件仅作为验证证据保留。
 
 * `status-release.txt`：`jiaolong status`
 * `diagnose-release.json`：`jiaolong diagnose --json`

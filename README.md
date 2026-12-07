@@ -14,7 +14,7 @@ v0.3.10.0）的全部硬件功能。
 > 本机实测：社区版的服务 `R0第三方蛟龙游戏控制中心` 加载的
 > `第三方蛟龙游戏控制中心.sys` 与 `WinRing0x64.sys` 完全相同
 > （SHA1 `D25340AE8E92A6D29F599FEF426A2BC1B5217299`，签名证书 2008 年过期）。
-> `jiaolong info` 会自动检出该驱动并给出警告。
+> 检出逻辑保留在 `jlc_core::status`（原 CLI 的 `info`/`diagnose` 已随 CLI 一起移除）。
 
 ## 安全模型：改用 PawnIO
 
@@ -43,8 +43,8 @@ v0.3.10.0）的全部硬件功能。
 
 ```powershell
 cd jiaolong-rs
-cargo build --release
-# 产物: target\release\jiaolong.exe
+cargo build --release -p jlc-gui
+# 产物: target\release\jlc-gui.exe
 ```
 
 Rust 1.82+ / MSVC 工具链即可，无其他系统依赖。仓库内嵌了 4 个官方签名 PawnIO
@@ -63,65 +63,12 @@ cargo build --release -p jlc-gui
 
 ## 使用
 
-先自检（只读，验证 PawnIO / EC / SMU / WMI / NVML 全部通道）：
+图形界面是唯一的入口：双击 `jlc-gui.exe`（清单要求管理员权限，会弹一次 UAC），
+所有控制与监控都在这个窗口里，从托盘菜单可以切换性能模式或退出。
 
-```powershell
-# 普通权限：查看平台与驱动状态
-.\jiaolong.exe info
-
-# 管理员权限：完整只读自检（13 项）
-.\jiaolong.exe diagnose
-```
-
-日常控制：
-
-```powershell
-# 性能模式: balance | performance | quiet
-.\jiaolong.exe mode performance
-.\jiaolong.exe mode get
-
-# 风扇: BIOS 风扇表档位 22..58 (单位 100 RPM)
-.\jiaolong.exe fan set 42          # 约 4200 RPM
-.\jiaolong.exe fan get             # 读取 CPU/GPU 实际转速
-.\jiaolong.exe fan auto            # 恢复 BIOS 自动控制
-
-# SMU 调参（对应社区版的 UXTU 集成）
-.\jiaolong.exe power smu-slow 80   # PPT slow limit
-.\jiaolong.exe power smu-fast 95   # PPT fast limit
-.\jiaolong.exe power smu-tctl 99   # Tctl 温度墙
-.\jiaolong.exe power co -20        # 全核 Curve Optimizer 降压（负值=降压，正值=升压）
-
-# Windows 电源/CPU
-.\jiaolong.exe power mode performance
-.\jiaolong.exe power freq-max 4000
-.\jiaolong.exe power boost off
-.\jiaolong.exe power cores 12
-
-# GPU
-.\jiaolong.exe gpu status
-.\jiaolong.exe gpu oc --core 100 --mem 500     # NVML 偏移（MHz）
-.\jiaolong.exe gpu lock 1200                   # 锁定核心频率
-.\jiaolong.exe gpu unlock
-
-# Keyboard backlight (brightness 0..=3, 0 = off)
-.\jiaolong.exe rgb set --color 3366ff --brightness 2
-.\jiaolong.exe rgb brightness 0                # 关灯
-.\jiaolong.exe rgb get
-.\jiaolong.exe rgb raw                         # 原始 WMI 字节（排障）
-.\jiaolong.exe misc tp off
-.\jiaolong.exe misc fn-lock on
-.\jiaolong.exe misc ambient on
-.\jiaolong.exe misc mux discrete --reboot
-```
-
-任何写操作都可以先加 `--dry-run` 演练（只打印，不碰硬件、不需要管理员）：
-
-```powershell
-.\jiaolong.exe --dry-run power co 20
-```
-
-`jiaolong elevate` 会以 UAC 重新拉起自身；配置文件位于
-`%ProgramData%\jiaolong-rs\config.json`。
+> 早期版本的 `jiaolong.exe` 命令行已移除。它所调用的全部能力都在 `jlc-core` 里，
+> 由 GUI 的命令层使用；`docs/VALIDATION.md` 等文档里出现的 `jiaolong ...` 命令是
+> 当时的验证记录，保留作为历史证据。
 
 ## 图形界面（Tauri）
 
