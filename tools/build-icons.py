@@ -99,7 +99,7 @@ def dib_frame(img: Image.Image) -> bytes:
         1,           # biPlanes
         32,          # biBitCount
         0,           # biCompression = BI_RGB
-        len(pixels) + len(mask),
+        0,           # biSizeImage：图标里必须为 0，写非零会让解析方把掩码当像素
         0, 0, 0, 0,
     )
     return header + bytes(pixels) + bytes(mask)

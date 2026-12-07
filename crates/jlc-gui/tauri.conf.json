@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "MRID6_23 Control center",
+  "productName": "蛟龙控制中心",
   "version": "0.1.0",
   "identifier": "com.jiaolong.control",
   "build": {
