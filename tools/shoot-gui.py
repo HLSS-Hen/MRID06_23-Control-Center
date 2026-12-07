@@ -9,9 +9,9 @@ from PIL import ImageGrab
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # 默认抓存档的那份（target 可能已被 cargo clean 清掉）
-EXE = os.path.join(ROOT, "dist", "jlc-gui.exe")
+EXE = os.path.join(ROOT, "dist", "蛟龙控制中心.exe")
 if not os.path.exists(EXE):
-    EXE = os.path.join(ROOT, "target", "release", "jlc-gui.exe")
+    EXE = os.path.join(ROOT, "target", "release", "蛟龙控制中心.exe")
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "docs", "images", "gui-v5-light.png")
 WAIT = float(sys.argv[2]) if len(sys.argv) > 2 else 6.0
 LAUNCH = "--no-launch" not in sys.argv

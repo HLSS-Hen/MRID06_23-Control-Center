@@ -101,10 +101,19 @@ def dib_frame(img: Image.Image) -> bytes:
     return header + bytes(pixels) + bytes(mask)
 
 
+def stroke_for(size: int) -> float:
+    """1px 描边只在 >=32px 成立；更小的尺寸必须按比例加粗，否则整块糊掉。"""
+    if size >= 32:
+        return 1.0
+    if size >= 24:
+        return 1.5
+    return 2.0
+
+
 def write_ico(path: str, sizes: list[int]) -> None:
     frames = []
     for s in sizes:
-        im = mark(s, (255, 255, 255), stroke=(0, 0, 0))
+        im = mark(s, (255, 255, 255), stroke=(0, 0, 0), stroke_px=stroke_for(s))
         if s >= PNG_FRAME_FROM:
             buf = io.BytesIO()
             im.save(buf, format="PNG", optimize=True)
@@ -126,7 +135,7 @@ def write_ico(path: str, sizes: list[int]) -> None:
         fh.write(header + directory + body)
 
 
-mark(512, (255, 255, 255), stroke=(0, 0, 0)).save(OUT_PNG)
+mark(512, (255, 255, 255), stroke=(0, 0, 0), stroke_px=stroke_for(512)).save(OUT_PNG)
 write_ico(OUT_ICO, ICO_SIZES)
 
 # 托盘图标：单色扁平，跟随任务栏主题，不描边

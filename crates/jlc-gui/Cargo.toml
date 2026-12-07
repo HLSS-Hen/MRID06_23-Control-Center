@@ -12,7 +12,7 @@ description = "Tauri UI for jiaolong-rs: control and monitor the MECHREVO JiaoLo
 # harnesses for this binary: they would try to execute the elevated image from a
 # plain `cargo test` and fail. The library tests in `jlc-core` still run.
 [[bin]]
-name = "jlc-gui"
+name = "蛟龙控制中心"
 path = "src/main.rs"
 test = false
 bench = false

@@ -1,4 +1,4 @@
-# 蛟龙控制中心（jiaolong-rs）
+# 蛟龙控制中心（MRID6_23 Control center）
 
 用 Rust 重写的 **MECHREVO 蛟龙 (JiaoLong / MRID6)** 控制工具，目标是在 **不依赖
 WinRing0** 的前提下复刻已停止维护的社区版"第三方蛟龙控制中心"（JiaoLong7.3，
@@ -21,7 +21,7 @@ v0.3.10.0）的全部硬件功能。
 社区版通过 WinRing0 直接操作硬件；本项目的所有硬件访问都经过
 [PawnIO](https://pawnio.eu)（微软签名的驱动，只执行 PawnIO 项目签名的模块）：
 
-| 硬件通道 | 社区版 | jiaolong-rs |
+| 硬件通道 | 社区版 | MRID6_23 Control center |
 |---------|--------|-------------|
 | BIOS 设置（性能模式/风扇表/RGB/触摸板/Fn/MUX） | ACPI-WMI `MICommonInterface` | 同左，直接 COM 调用（无需驱动） |
 | SMU 调参（PPT/Tctl/Curve Optimizer） | WinRing0 PCI 配置空间 | PawnIO `RyzenSMU` 模块（仅允许 SMU 寄存器窗口，内核态完成握手） |
@@ -44,7 +44,7 @@ v0.3.10.0）的全部硬件功能。
 ```powershell
 cd jiaolong-rs
 cargo build --release -p jlc-gui
-# 产物: target\release\jlc-gui.exe
+# 产物: target\release\蛟龙控制中心.exe
 ```
 
 Rust 1.82+ / MSVC 工具链即可，无其他系统依赖。仓库内嵌了 4 个官方签名 PawnIO
@@ -57,14 +57,13 @@ Tailwind CSS），所以构建 exe **不需要 Node.js**。改界面时：
 ```powershell
 python tools\build-ui.py      # 重新生成 index.html
 cargo build --release -p jlc-gui
-python tools\finalize-exe.py target\release\jlc-gui.exe   # 修正「文件说明」
 ```
 
 样式/图标的重新生成方式见 [tools/README.md](tools/README.md)。
 
 ## 使用
 
-图形界面是唯一的入口：双击 `jlc-gui.exe`（清单要求管理员权限，会弹一次 UAC），
+图形界面是唯一的入口：双击 `蛟龙控制中心.exe`（清单要求管理员权限，会弹一次 UAC），
 所有控制与监控都在这个窗口里，从托盘菜单可以切换性能模式或退出。
 
 > 早期版本的 `jiaolong.exe` 命令行已移除。它所调用的全部能力都在 `jlc-core` 里，
@@ -76,10 +75,10 @@ python tools\finalize-exe.py target\release\jlc-gui.exe   # 修正「文件说�
 ```powershell
 cd jiaolong-rs
 cargo build --release -p jlc-gui
-# 产物: target\release\jlc-gui.exe
+# 产物: target\release\蛟龙控制中心.exe
 ```
 
-`jlc-gui.exe` 是一个 Tauri（WebView2）窗口，覆盖全部功能：
+`蛟龙控制中心.exe` 是一个 Tauri（WebView2）窗口，覆盖全部功能：
 
 * **监控**：CPU 温度/当前频率/封装功耗/SMU、风扇转速与档位、
   GPU 温度/频率/功耗/显存/占用率、CPU 实时功耗墙（STAPM / PPT fast / PPT slow）、

@@ -7,8 +7,7 @@
 | `build-ui.py` | 生成 `crates/jlc-gui/ui/index.html`（页面模板 + 内联 CSS） | 仅 Python |
 | `build-icons.py` | 由 `icons/mechrevo-favicon.ico` 生成 `icon.png` / `icon.ico` / `tray*.png` | Pillow |
 | `build-css.py` | 重新编译 `ui-src/tailwind.css`（**仅当页面新增 class 时**才需要） | Node + `@tailwindcss/cli` |
-| `finalize-exe.py` | 改写 exe 的「文件说明」（产品名与描述需要不同时用） | 仅 Python |
-| `shoot-gui.py` | 启动 `dist/jlc-gui.exe` 并截图，用于真机验收 | Pillow |
+| `shoot-gui.py` | 启动 `dist/蛟龙控制中心.exe` 并截图，用于真机验收 | Pillow |
 
 ## 页面与样式的分工
 
@@ -36,12 +35,8 @@ python tools/build-ui.py
 
 ```bash
 cargo build --release -p jlc-gui
-copy target\release\jlc-gui.exe dist\
-python tools\finalize-exe.py dist\jlc-gui.exe   # 让「文件说明」显示为 蛟龙控制中心
+copy target\release\蛟龙控制中心.exe dist\
 ```
-
-`finalize-exe.py` 只改 `FileDescription`：`tauri-build` 把产品名和文件说明都取
-`productName`，而这里需要「名称 = MRID6 Control Center、描述 = 蛟龙控制中心」。
 
 > 改了 `icons/` 里的图标后，`cargo build` 不一定重新嵌入 exe 资源（tauri-build 会缓存）。
 > 可靠做法：`cargo clean -p jlc-gui` 后再构建。
