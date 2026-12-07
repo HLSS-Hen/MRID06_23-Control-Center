@@ -1,0 +1,19 @@
+[package]
+name = "jlc-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Command line interface for JiaoLong laptop control"
+
+[[bin]]
+name = "jiaolong"
+path = "src/main.rs"
+
+[dependencies]
+windows = { workspace = true }
+jlc-core = { path = "../jlc-core" }
+clap.workspace = true
+serde_json.workspace = true
+serde.workspace = true
+

@@ -1,0 +1,79 @@
+﻿{
+  "AMDFamily17.read_msr(PWR_UNIT)": {
+    "ok": true,
+    "value": "0x00000000000A1000"
+  },
+  "AMDFamily17.read_smn(Tctl)": {
+    "ok": true,
+    "value": "0x92DB0000"
+  },
+  "EC.window_read(0xB20/0xC83C)": {
+    "ok": true,
+    "value": "fan_mode=0x00 cpu_level=0x00"
+  },
+  "LpcACPIEC.read(0x66)": {
+    "ok": true,
+    "value": "0x08"
+  },
+  "LpcIO.module": {
+    "ok": true,
+    "value": "loaded"
+  },
+  "LpcIO.pio_inb(0x4E)": {
+    "ok": true,
+    "value": "0x2F"
+  },
+  "RyzenSMU.module": {
+    "ok": true,
+    "value": "DragonRange/FireRange / code_name=28 / smu_version=0x005462A5"
+  },
+  "cpu_temperature": {
+    "ok": true,
+    "value": "98.9 C"
+  },
+  "elevated": true,
+  "fail_count": 0,
+  "nvml": {
+    "ok": true,
+    "value": "NVIDIA GeForce RTX 4070 Laptop GPU 87C 1905MHz"
+  },
+  "ok_count": 13,
+  "pawnio_device": {
+    "ok": true,
+    "value": "driver 2.2.0"
+  },
+  "pawnio_installed": true,
+  "platform": {
+    "bios_version": "MRID6_23_V35",
+    "cpu_name": "AMD Ryzen 9 7940HX with Radeon Graphics        ",
+    "gpu_name": "AMD Radeon(TM) Graphics",
+    "is_jiaolong": true,
+    "manufacturer": "MECHREVO",
+    "model": "Jiaolong Series MRID6",
+    "system_family": "DragonRange"
+  },
+  "smu_mp1_test": {
+    "ok": true,
+    "value": "MP1 TestMessage OK, arg0=0x48"
+  },
+  "smu_rsmu_test": {
+    "ok": true,
+    "value": "RSMU TestMessage OK, arg0=0x48"
+  },
+  "unsafe_driver": {
+    "files": [
+      "C:\\Program Files (x86)\\JiaoLong7.3\\WinRing0x64.sys",
+      "C:\\Program Files (x86)\\JiaoLong7.3\\第三方蛟龙游戏控制中心.sys",
+      "C:\\Program Files (x86)\\JiaoLong7.3\\WinRing0x64.dll"
+    ],
+    "known_winring0_hash": true,
+    "running": true,
+    "service_name": "R0第三方蛟龙游戏控制中心",
+    "service_path": "\\??\\C:\\Program Files (x86)\\JiaoLong7.3\\第三方蛟龙游戏控制中心.sys"
+  },
+  "vendor_wmi": {
+    "ok": true,
+    "value": "mode=Some(Balance) fans=Some((4227, 4195)) fan_level=Some(42)"
+  },
+  "version": "0.1.0"
+}

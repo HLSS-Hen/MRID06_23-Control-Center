@@ -1,0 +1,19 @@
+﻿平台     : MECHREVO Jiaolong Series MRID6 (BIOS MRID6_23_V35) / AMD Ryzen 9 7940HX with Radeon Graphics         / AMD Radeon(TM) Graphics
+供电     : AC / 电池 ?
+CPU      : family 0x19 model 0x61 stepping 2 / 16(物理) 32 (逻辑) 线程
+CPU 温度 : 99.2 °C
+CPU 功耗 : 56.3 W
+SMU      : DragonRange/FireRange (version 0x005462A5)
+性能模式 : Balance
+风扇     : CPU 4227 RPM / GPU 4195 RPM
+BIOS 档位: 42
+触摸板锁 : On
+Fn 锁    : Off
+键盘灯   : Some(AutoCyclic) 亮度 Some(0) 颜色 #FF000C
+GPU      : NVIDIA GeForce RTX 4070 Laptop GPU / 87°C / 1905 MHz / 显存 5372/8188 MiB / 72.2 W
+驱动     : PawnIO 已安装 / 可访问 是 / 管理员 是
+
+警告:
+检测到不安全的 WinRing0 驱动（社区版遗留）。该驱动允许任意进程访问端口 I/O / MSR / 物理内存，存在被恶意软件利用的风险；建议停用并删除。
+  服务: R0第三方蛟龙游戏控制中心 -> \??\C:\Program Files (x86)\JiaoLong7.3\第三方蛟龙游戏控制中心.sys
+  已确认 .sys 为 WinRing0 1.2.0.5（SHA1 匹配已知漏洞版本）

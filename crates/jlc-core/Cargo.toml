@@ -1,0 +1,19 @@
+[package]
+name = "jlc-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "JiaoLong (MECHREVO) laptop control core: PawnIO-backed SMU access, vendor WMI interface, GPU tuning"
+
+[dependencies]
+thiserror.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+libloading.workspace = true
+wmi = { version = "0.18", default-features = false, features = ["chrono"] }
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
+
+[dev-dependencies]

@@ -1,0 +1,9 @@
+/target
+**/*.rs.bk
+*.pdb
+.idea
+.vs
+# tauri-build generated ACL schemas
+crates/jlc-gui/gen/
+# local release binaries
+/dist/

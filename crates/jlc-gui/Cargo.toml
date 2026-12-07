@@ -1,0 +1,29 @@
+[package]
+name = "jlc-gui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Tauri UI for jiaolong-rs: control and monitor the MECHREVO JiaoLong laptop"
+
+# The executable embeds a manifest that always requests administrator rights
+# (see app.manifest), so any process that loads it is refused with
+# ERROR_ELEVATION_REQUIRED when started unelevated. Disable the test/bench
+# harnesses for this binary: they would try to execute the elevated image from a
+# plain `cargo test` and fail. The library tests in `jlc-core` still run.
+[[bin]]
+name = "jlc-gui"
+path = "src/main.rs"
+test = false
+bench = false
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dependencies]
+jlc-core = { path = "../jlc-core" }
+tauri.workspace = true
+tauri-plugin-single-instance.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+windows.workspace = true
