@@ -38,7 +38,7 @@
           <div class="grid grid-cols-4 gap-x-4 gap-y-3">
             <div class="cell">
   <div class="cap">长时功耗</div>
-  <div class="num" data-step="5" data-lo="15 W" data-hi="120 W">
+  <div class="num" data-step="5" data-lo="15" data-hi="120">
     <button type="button">−</button>
     <div class="flex items-center justify-center gap-0.5 px-1"><input id="num-ppt-slow" data-unit="W"><span class="text-[10px] text-muted-foreground pointer-events-none">W</span></div>
     <button type="button">+</button>
@@ -46,7 +46,7 @@
   <div class="range"><span>15 W</span><span>120 W</span></div>
 </div><div class="cell">
   <div class="cap">短时功耗</div>
-  <div class="num" data-step="5" data-lo="15 W" data-hi="140 W">
+  <div class="num" data-step="5" data-lo="15" data-hi="140">
     <button type="button">−</button>
     <div class="flex items-center justify-center gap-0.5 px-1"><input id="num-ppt-fast" data-unit="W"><span class="text-[10px] text-muted-foreground pointer-events-none">W</span></div>
     <button type="button">+</button>
@@ -54,7 +54,7 @@
   <div class="range"><span>15 W</span><span>140 W</span></div>
 </div><div class="cell">
   <div class="cap">温度墙</div>
-  <div class="num" data-step="1" data-lo="60 °C" data-hi="100 °C">
+  <div class="num" data-step="1" data-lo="60" data-hi="100">
     <button type="button">−</button>
     <div class="flex items-center justify-center gap-0.5 px-1"><input id="num-tctl" data-unit="°C"><span class="text-[10px] text-muted-foreground pointer-events-none">°C</span></div>
     <button type="button">+</button>
@@ -62,7 +62,7 @@
   <div class="range"><span>60 °C</span><span>100 °C</span></div>
 </div><div class="cell">
   <div class="cap">电压调节</div>
-  <div class="num" data-step="1" data-lo="−50" data-hi="0">
+  <div class="num" data-step="1" data-lo="-50" data-hi="0">
     <button type="button">−</button>
     <div class="flex items-center justify-center gap-0.5 px-1"><input id="num-co" data-unit=""></div>
     <button type="button">+</button>
@@ -73,7 +73,7 @@
           <div class="mt-3 grid grid-cols-4 gap-x-4 gap-y-3 items-start">
             <div class="cell">
   <div class="cap">CPU 频率上限<span id="sw-cap" class="sw on"></span></div>
-  <div class="num" data-step="100" data-lo="2400 MHz" data-hi="5400 MHz">
+  <div class="num" data-step="100" data-lo="2400" data-hi="5400">
     <button type="button">−</button>
     <div class="flex items-center justify-center gap-0.5 px-1"><input id="num-freq-cap" data-unit="MHz"><span class="text-[10px] text-muted-foreground pointer-events-none">MHz</span></div>
     <button type="button">+</button>
@@ -126,21 +126,21 @@
           <div class="grid grid-cols-[1fr_1fr_1.9fr] gap-x-3 gap-y-3 items-start">
             <div class="cell">
   <div class="cap">GPU 超频</div>
-  <div class="num" data-step="15" data-lo="0" data-hi="250 MHz">
+  <div class="num" data-step="15" data-lo="0" data-hi="250">
     <button type="button">−</button>
     <div class="flex items-center justify-center gap-0.5 px-1"><input id="num-gpu-oc" data-unit="MHz"><span class="text-[10px] text-muted-foreground pointer-events-none">MHz</span></div>
     <button type="button">+</button>
   </div>
-  <div class="range"><span>0</span><span>250 MHz</span></div>
+  <div class="range"><span>0 MHz</span><span>250 MHz</span></div>
 </div>
             <div class="cell">
   <div class="cap">VRAM 超频</div>
-  <div class="num" data-step="50" data-lo="0" data-hi="1000 MHz">
+  <div class="num" data-step="50" data-lo="0" data-hi="1000">
     <button type="button">−</button>
     <div class="flex items-center justify-center gap-0.5 px-1"><input id="num-vram-oc" data-unit="MHz"><span class="text-[10px] text-muted-foreground pointer-events-none">MHz</span></div>
     <button type="button">+</button>
   </div>
-  <div class="range"><span>0</span><span>1000 MHz</span></div>
+  <div class="range"><span>0 MHz</span><span>1000 MHz</span></div>
 </div>
             <div class="cell">
   <div class="cap">锁定核心频率<span id="sw-lock" class="sw"></span></div>
@@ -420,7 +420,9 @@ function renderState(s) {
   setValue('num-ppt-slow', Math.round(lim.stapm_limit_w ?? c.smu_slow_limit_w ?? 80));
   setValue('num-ppt-fast', Math.round(lim.fast_limit_w ?? c.smu_fast_limit_w ?? 95));
   setValue('num-tctl', s.tctl_limit ?? 99);
-  setValue('num-co', s.co_value ?? c.smu_co_magnitude ?? 0);
+  // Rendered through fmtNum so the box looks the same before and after a step
+  // ("−20", not "-20" turning into "−25" on the first click).
+  setValue('num-co', fmtNum($('num-co'), s.co_value ?? c.smu_co_magnitude ?? 0));
   const freqCap = (rb.cpu_freq_max_mhz && rb.cpu_freq_max_mhz > 0) ? rb.cpu_freq_max_mhz : (c.cpu_freq_max_mhz > 0 ? c.cpu_freq_max_mhz : 5000);
   // The cap switch only decides whether the value is *applied*; the input
   // stays editable either way.
@@ -464,14 +466,21 @@ async function refreshState() {
 }
 
 // ---------------------------------------------------------------- numeric steppers
+// Boxes display a typographic minus ("−20"), so it is folded back into ASCII
+// before parsing: stripping it as if it were junk would read "−20" as +20.
 function parseNum(el) {
-  const v = parseFloat(String(el.value).replace(/[^\-0-9.]/g, ''));
-  return isNaN(v) ? 0 : v;
+  const v = parseFloat(String(el.value).replace(/[\u2212\u2013\u2014]/g, '-').replace(/[^\-0-9.]/g, ''));
+  return Number.isFinite(v) ? v : 0;
+}
+/** Clamp bound from a data-* attribute, tolerant of a missing/unparsable one. */
+function bound(box, key, fallback) {
+  const v = parseFloat(box.dataset[key]);
+  return Number.isFinite(v) ? v : fallback;
 }
 function fmtNum(el, v) {
   const box = el.closest('.num');
-  const lo = parseFloat(box.dataset.lo), hi = parseFloat(box.dataset.hi);
-  v = Math.max(lo, Math.min(hi, v));
+  v = Math.max(bound(box, 'lo', -Infinity), Math.min(bound(box, 'hi', Infinity), v));
+  if (!Number.isFinite(v)) v = 0;
   if (el.id === 'num-co') return (v === 0 ? '0' : (v < 0 ? '−' + Math.abs(v) : '+' + v));
   if (el.closest('.num.lock')) return String(v);   // unit lives in a sibling span
   if (el.id === 'num-gpu-oc' || el.id === 'num-vram-oc') return '+' + v;

@@ -8,6 +8,7 @@
 | `build-icons.py` | 由 `icons/mechrevo-favicon.ico` 生成 `icon.png` / `icon.ico` / `tray*.png` | Pillow |
 | `build-css.py` | 重新编译 `ui-src/tailwind.css`（**仅当页面新增 class 时**才需要） | Node + `@tailwindcss/cli` |
 | `publish.py` | 把 `target/release` 的 exe 连同文档、清单发布到 `dist/` | 仅 Python |
+| `check-ui.py` | 校验生成的页面：所有步进器的上下限可解析、数值解析/格式化不会出 NaN | Node |
 | `shoot-gui.py` | 启动 `dist/蛟龙控制中心.exe` 并截图，用于真机验收 | Pillow |
 | `relaunch-gui.py` | 提权停止 / 启动 GUI（清单要求管理员，普通用户杀不掉进程） | 仅 Python |
 | `render-icon.py` | 把任意 HICON 或 exe 图标按指定像素画成 PNG，用于核对图标 | Pillow |

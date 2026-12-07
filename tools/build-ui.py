@@ -172,8 +172,19 @@ BODY = """<body class="font-sans antialiased select-none">
 """
 
 
+def cap_num(v, unit):
+    """Range caption for one bound: typographic minus, unit only when given."""
+    return ('−' if v < 0 else '') + str(abs(v)) + (f' {unit}' if unit else '')
+
+
 def num(idx, label, unit, lo, hi, step, sw=""):
-    """[−][value unit][+] with a range caption; optional small switch in the label row."""
+    """[−][value unit][+] with a range caption; optional small switch in the label row.
+
+    `lo`/`hi` are numbers, not display strings: the same pair feeds the two clamp
+    attributes and the caption. Written as strings with a typographic minus
+    (e.g. "-50" → "−50"), `parseFloat(data-lo)` reads NaN, the clamp turns NaN,
+    and the box renders "+NaN" the first time it is touched.
+    """
     unit_html = f'<span class="text-[10px] text-muted-foreground pointer-events-none">{unit}</span>' if unit else ''
     return f"""<div class="cell">
   <div class="cap">{label}{sw}</div>
@@ -182,18 +193,18 @@ def num(idx, label, unit, lo, hi, step, sw=""):
     <div class="flex items-center justify-center gap-0.5 px-1"><input id="num-{idx}" data-unit="{unit}">{unit_html}</div>
     <button type="button">+</button>
   </div>
-  <div class="range"><span>{lo}</span><span>{hi}</span></div>
+  <div class="range"><span>{cap_num(lo, unit)}</span><span>{cap_num(hi, unit)}</span></div>
 </div>"""
 
 
-NUMS = (num("ppt-slow", "长时功耗", "W", "15 W", "120 W", 5)
-        + num("ppt-fast", "短时功耗", "W", "15 W", "140 W", 5)
-        + num("tctl", "温度墙", "°C", "60 °C", "100 °C", 1)
-        + num("co", "电压调节", "", "−50", "0", 1))
-NUM_FREQ = num("freq-cap", "CPU 频率上限", "MHz", "2400 MHz", "5400 MHz", 100, '<span id="sw-cap" class="sw on"></span>')
-NUM_CORES = num("cores", "核心停放", "", "0", "16", 1)
-NUM_GPU_OC = num("gpu-oc", "GPU 超频", "MHz", "0", "250 MHz", 15)
-NUM_VRAM_OC = num("vram-oc", "VRAM 超频", "MHz", "0", "1000 MHz", 50)
+NUMS = (num("ppt-slow", "长时功耗", "W", 15, 120, 5)
+        + num("ppt-fast", "短时功耗", "W", 15, 140, 5)
+        + num("tctl", "温度墙", "°C", 60, 100, 1)
+        + num("co", "电压调节", "", -50, 0, 1))
+NUM_FREQ = num("freq-cap", "CPU 频率上限", "MHz", 2400, 5400, 100, '<span id="sw-cap" class="sw on"></span>')
+NUM_CORES = num("cores", "核心停放", "", 0, 16, 1)
+NUM_GPU_OC = num("gpu-oc", "GPU 超频", "MHz", 0, 250, 15)
+NUM_VRAM_OC = num("vram-oc", "VRAM 超频", "MHz", 0, 1000, 50)
 # GPU clock lock: one caption with the switch on its right, one box holding
 # both thresholds ("[−] 210 – 2000 [+]"), the range line carries the unit once.
 # Both thresholds live in one box. The − / + buttons step the value next to
@@ -408,7 +419,9 @@ function renderState(s) {
   setValue('num-ppt-slow', Math.round(lim.stapm_limit_w ?? c.smu_slow_limit_w ?? 80));
   setValue('num-ppt-fast', Math.round(lim.fast_limit_w ?? c.smu_fast_limit_w ?? 95));
   setValue('num-tctl', s.tctl_limit ?? 99);
-  setValue('num-co', s.co_value ?? c.smu_co_magnitude ?? 0);
+  // Rendered through fmtNum so the box looks the same before and after a step
+  // ("−20", not "-20" turning into "−25" on the first click).
+  setValue('num-co', fmtNum($('num-co'), s.co_value ?? c.smu_co_magnitude ?? 0));
   const freqCap = (rb.cpu_freq_max_mhz && rb.cpu_freq_max_mhz > 0) ? rb.cpu_freq_max_mhz : (c.cpu_freq_max_mhz > 0 ? c.cpu_freq_max_mhz : 5000);
   // The cap switch only decides whether the value is *applied*; the input
   // stays editable either way.
@@ -452,14 +465,21 @@ async function refreshState() {
 }
 
 // ---------------------------------------------------------------- numeric steppers
+// Boxes display a typographic minus ("−20"), so it is folded back into ASCII
+// before parsing: stripping it as if it were junk would read "−20" as +20.
 function parseNum(el) {
-  const v = parseFloat(String(el.value).replace(/[^\-0-9.]/g, ''));
-  return isNaN(v) ? 0 : v;
+  const v = parseFloat(String(el.value).replace(/[\u2212\u2013\u2014]/g, '-').replace(/[^\-0-9.]/g, ''));
+  return Number.isFinite(v) ? v : 0;
+}
+/** Clamp bound from a data-* attribute, tolerant of a missing/unparsable one. */
+function bound(box, key, fallback) {
+  const v = parseFloat(box.dataset[key]);
+  return Number.isFinite(v) ? v : fallback;
 }
 function fmtNum(el, v) {
   const box = el.closest('.num');
-  const lo = parseFloat(box.dataset.lo), hi = parseFloat(box.dataset.hi);
-  v = Math.max(lo, Math.min(hi, v));
+  v = Math.max(bound(box, 'lo', -Infinity), Math.min(bound(box, 'hi', Infinity), v));
+  if (!Number.isFinite(v)) v = 0;
   if (el.id === 'num-co') return (v === 0 ? '0' : (v < 0 ? '−' + Math.abs(v) : '+' + v));
   if (el.closest('.num.lock')) return String(v);   // unit lives in a sibling span
   if (el.id === 'num-gpu-oc' || el.id === 'num-vram-oc') return '+' + v;
