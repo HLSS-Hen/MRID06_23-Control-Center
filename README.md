@@ -1,18 +1,18 @@
-# 蛟龙游戏控制中心（jiaolong-rs）
+# 蛟龙控制中心（jiaolong-rs）
 
 用 Rust 重写的 **MECHREVO 蛟龙 (JiaoLong / MRID6)** 控制工具，目标是在 **不依赖
-WinRing0** 的前提下复刻已停止维护的社区版"第三方蛟龙游戏控制中心"（JiaoLong7.3，
+WinRing0** 的前提下复刻已停止维护的社区版"第三方蛟龙控制中心"（JiaoLong7.3，
 v0.3.10.0）的全部硬件功能。
 
 本项目是对以下两个已停止维护程序的**净室重实现**：
 
 | 程序 | 状态 | 问题 |
 |------|------|------|
-| `C:\Program Files (x86)\蛟龙游戏控制中心`（官方原版，.NET 6） | 已停更 | 铭瑄/Insyde WMI + `KaronOC.dll`（NVAPI 原生库），无风扇曲线/功耗调参 |
+| `C:\Program Files (x86)\蛟龙控制中心`（官方原版，.NET 6） | 已停更 | 铭瑄/Insyde WMI + `KaronOC.dll`（NVAPI 原生库），无风扇曲线/功耗调参 |
 | `C:\Program Files (x86)\JiaoLong7.3`（社区修改版，.NET 9） | 已停更 | **捆绑改名的 WinRing0 1.2.0.5 驱动**，任意进程可读写端口/MSR/物理内存 |
 
-> 本机实测：社区版的服务 `R0第三方蛟龙游戏控制中心` 加载的
-> `第三方蛟龙游戏控制中心.sys` 与 `WinRing0x64.sys` 完全相同
+> 本机实测：社区版的服务 `R0第三方蛟龙控制中心` 加载的
+> `第三方蛟龙控制中心.sys` 与 `WinRing0x64.sys` 完全相同
 > （SHA1 `D25340AE8E92A6D29F599FEF426A2BC1B5217299`，签名证书 2008 年过期）。
 > 检出逻辑保留在 `jlc_core::status`（原 CLI 的 `info`/`diagnose` 已随 CLI 一起移除）。
 
@@ -57,6 +57,7 @@ Tailwind CSS），所以构建 exe **不需要 Node.js**。改界面时：
 ```powershell
 python tools\build-ui.py      # 重新生成 index.html
 cargo build --release -p jlc-gui
+python tools\finalize-exe.py target\release\jlc-gui.exe   # 修正「文件说明」
 ```
 
 样式/图标的重新生成方式见 [tools/README.md](tools/README.md)。
@@ -143,7 +144,7 @@ cargo build --release -p jlc-gui
   官方控制台“自定义”页显示的 50–58 只是 UI 分支，在安静/均衡下写这些值会被固件丢弃
   （该 WMI 自定义模式已从本工具移除）。GPU 释放功耗没有写入通道（NVML 返回 NOT_SUPPORTED）。
 
-界面预览：![蛟龙游戏控制中心](docs/images/gui-v5-light.png)
+界面预览：![蛟龙控制中心](docs/images/gui-v5-light.png)
 
 详细说明见 [docs/GUI.md](docs/GUI.md)（启动、界面结构、实测结论、测试流程、已知限制）。
 

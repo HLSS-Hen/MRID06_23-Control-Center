@@ -43,11 +43,13 @@ windows = { version = "0.62", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 
-# 最高级别优化：全量 LTO + 单代码生成单元 + 去符号。
+# 验收期间用这组配置：构建快（约 1 分钟），方便反复试效果。
+# 定稿后再换成极致优化（产物约小一半，但要冷构建 3.5 分钟）：
+#   lto = "fat"
+#   codegen-units = 1
+#   panic = "abort"
 # 没有加 `-C target-cpu=native`：那会把二进制绑死在这颗 Zen4 上，换机器可能直接非法指令。
 [profile.release]
 opt-level = 3
-lto = "fat"
-codegen-units = 1
-panic = "abort"
+lto = "thin"
 strip = true

@@ -614,7 +614,7 @@ head_html = """<!doctype html>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="color-scheme" content="light dark" />
-<title>蛟龙游戏控制中心</title>
+<title>蛟龙控制中心</title>
 <style>""" + css + """</style>
 </head>
 """

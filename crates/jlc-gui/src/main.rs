@@ -1061,7 +1061,7 @@ fn setup_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
 
     let tray = TrayIconBuilder::with_id("main")
         .icon(icon)
-        .tooltip("蛟龙游戏控制中心")
+        .tooltip("蛟龙控制中心")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(move |app, event| match event.id().as_ref() {

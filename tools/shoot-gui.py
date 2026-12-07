@@ -15,7 +15,7 @@ if not os.path.exists(EXE):
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "docs", "images", "gui-v5-light.png")
 WAIT = float(sys.argv[2]) if len(sys.argv) > 2 else 6.0
 LAUNCH = "--no-launch" not in sys.argv
-TITLE = "\u86df\u9f99\u6e38\u620f\u63a7\u5236\u4e2d\u5fc3"  # 蛟龙游戏控制中心
+TITLE = "\u86df\u9f99\u63a7\u5236\u4e2d\u5fc3"  # 蛟龙控制中心
 
 user32 = ctypes.windll.user32
 try:
