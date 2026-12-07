@@ -7,3 +7,4 @@
 crates/jlc-gui/gen/
 # local release binaries
 /dist/
+_msg.txt
