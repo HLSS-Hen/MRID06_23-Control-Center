@@ -414,6 +414,13 @@ async function refreshLive() {
 // freshly opened window reports unknown instead of a value from an earlier run.
 const UNKNOWN = '\u2014';
 
+// Built-in starting values for the two switch-gated settings. They live in the
+// page, not in a file: a switch already says whether the value is in force, so
+// the box only has to hold something sensible for the moment it is flipped on.
+const DEFAULT_FREQ_CAP_MHZ = 5000;
+const DEFAULT_LOCK_MIN_MHZ = 0;
+const DEFAULT_LOCK_MAX_MHZ = 2000;
+
 /** Writes a box: a number through `format`, otherwise the "unknown" mark. */
 function setBox(id, value, format) {
   if (value == null || !Number.isFinite(Number(value))) { setValue(id, UNKNOWN); return; }
@@ -434,11 +441,13 @@ function renderState(s) {
   // Rendered through fmtNum so the box looks the same before and after a step
   // ("−20", not "-20" turning into "−25" on the first click).
   setBox('num-co', s.co_value, (v) => fmtNum($('num-co'), v));
-  // PROCFREQMAX reads 0 while no cap is set, which is a real state and not a
-  // frequency — the box shows "—" then, and the switch follows the same read.
+  // CPU frequency cap: the switch carries the state (on = a cap is enforced),
+  // the box always holds a usable ceiling so turning the switch on applies a
+  // real number. When no cap is active the box falls back to the built-in
+  // 5000 MHz; nothing is remembered from an earlier run.
   const freqCap = rb.cpu_freq_max_mhz;
-  setBox('num-freq-cap', freqCap > 0 ? freqCap : null);
   setSw('sw-cap', freqCap > 0);
+  setBox('num-freq-cap', freqCap > 0 ? freqCap : DEFAULT_FREQ_CAP_MHZ);
   // Core parking: the read-back reports the physical core count when no parking
   // pin is configured, which is the same state as "0" (nothing limited).
   const parked = rb.active_cores;
@@ -449,12 +458,13 @@ function renderState(s) {
     (pm === '最佳能效' && d.dataset.v === '0') || (pm === '平衡' && d.dataset.v === '1') || (pm === '最佳性能' && d.dataset.v === '2')));
   setBox('num-gpu-oc', s.gpu_core_offset_mhz, (v) => fmtNum($('num-gpu-oc'), v));
   setBox('num-vram-oc', s.gpu_mem_offset_mhz, (v) => fmtNum($('num-vram-oc'), v));
-  // GPU clock lock: the firmware cannot report the applied range, so an
-  // unlocked (or not-yet-set) lock shows "—" and the switch off.
+  // GPU clock lock: the firmware cannot report the applied range, so the
+  // switch carries the state (on = a lock was applied by this session) and the
+  // boxes hold the built-in 0 / 2000 MHz when nothing is applied.
   const lock = s.gpu_clock_lock || null;
   setSw('sw-lock', !!lock);
-  setBox('num-lock-lo', lock ? lock.min_mhz : null);
-  setBox('num-lock-hi', lock ? lock.max_mhz : null);
+  setBox('num-lock-lo', lock ? lock.min_mhz : DEFAULT_LOCK_MIN_MHZ);
+  setBox('num-lock-hi', lock ? lock.max_mhz : DEFAULT_LOCK_MAX_MHZ);
   if (s.wmi) {
     const w = s.wmi;
     setValue('kb-bright', w.rgb_brightness);
@@ -578,7 +588,6 @@ smu('slow', 'num-ppt-slow'); smu('fast', 'num-ppt-fast'); smu('tctl', 'num-tctl'
 // ceiling. Switching off lifts the cap (value 0 = no Procx limit).
 $('sw-cap').addEventListener('click', () => {
   const on = !$('sw-cap').classList.contains('on');
-  if (on && isUnknown($('num-freq-cap'))) { note('请先填入频率上限', true); return; }
   call('windows_power', { kind: 'freq', value: on ? Math.round(parseNum($('num-freq-cap'))) : 0 });
 });
 // Editing the value while the cap is off only stages it; the switch applies it.
@@ -605,14 +614,12 @@ $('num-vram-oc').addEventListener('change', gpuOc);
 
 // GPU lock: one box with two bounds + one switch that applies the range.
 function lockValues() {
-  if (isUnknown($('num-lock-lo')) || isUnknown($('num-lock-hi'))) return null;
   return setLockRange(parseNum($('num-lock-lo')), parseNum($('num-lock-hi')));
 }
 $('sw-lock').addEventListener('click', () => {
   const on = !$('sw-lock').classList.contains('on');
   if (on) {
     const v = lockValues();
-    if (!v) { note('锁频范围无法读取，请先填入最小/最大频率', true); return; }
     call('gpu_lock', { min: v.lo, max: v.hi });
   } else call('gpu_unlock');
 });
@@ -620,7 +627,6 @@ function lockApply() {
   // Only the switch applies; editing while off just stages the range.
   if (!$('sw-lock').classList.contains('on')) return;
   const v = lockValues();
-  if (!v) return;
   call('gpu_lock', { min: v.lo, max: v.hi }, { quiet: true });
 }
 $('num-lock-lo').addEventListener('change', lockApply);
