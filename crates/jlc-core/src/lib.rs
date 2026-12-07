@@ -53,7 +53,6 @@
 #![cfg_attr(not(windows), allow(unused))]
 
 pub mod battery;
-pub mod config;
 pub mod device;
 pub mod error;
 pub mod fan;
@@ -82,8 +81,8 @@ pub const PRODUCT: &str = "jiaolong-rs";
 /// `ShellExecuteW(..., "runas", ...)`.
 ///
 /// The community build shipped an `invoker` manifest requiring elevation; we
-/// instead elevate on demand so that read-only commands (`info`, `status`,
-/// `config`) work from a normal shell.
+/// instead elevate on demand so that read-only queries (`info`, `status`) work
+/// from a normal shell.
 pub fn elevate() -> Result<()> {
     #[cfg(windows)]
     {

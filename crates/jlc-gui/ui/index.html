@@ -410,41 +410,52 @@ async function refreshLive() {
 }
 
 // ---------------------------------------------------------------- state rendering (forms)
+// Everything here is a *reading*: firmware/OS read-back where the interface
+// offers one, "—" where it does not. The app keeps no settings of its own, so a
+// freshly opened window reports unknown instead of a value from an earlier run.
+const UNKNOWN = '\u2014';
+
+/** Writes a box: a number through `format`, otherwise the "unknown" mark. */
+function setBox(id, value, format) {
+  if (value == null || !Number.isFinite(Number(value))) { setValue(id, UNKNOWN); return; }
+  setValue(id, format ? format(Number(value)) : String(value));
+}
+
 // CPU power limits come from the SMU firmware read-back (PM table): the BIOS
-// re-applies them on every mode switch, so the config file is not the truth.
+// re-applies them on every mode switch, so only the firmware knows the truth.
 function renderState(s) {
   state = s;
-  const c = s.config || {};
   const rb = s.live_readback || {};
   const lim = s.smu_limits || {};
-  setValue('num-ppt-slow', Math.round(lim.stapm_limit_w ?? c.smu_slow_limit_w ?? 80));
-  setValue('num-ppt-fast', Math.round(lim.fast_limit_w ?? c.smu_fast_limit_w ?? 95));
-  setValue('num-tctl', s.tctl_limit ?? 99);
+  setBox('num-ppt-slow', lim.stapm_limit_w, Math.round);
+  setBox('num-ppt-fast', lim.fast_limit_w, Math.round);
+  // Tctl limit, Curve Optimizer, GPU offsets and the GPU clock lock have no
+  // read-back command at all: they show what this session wrote, or "—".
+  setBox('num-tctl', s.tctl_limit);
   // Rendered through fmtNum so the box looks the same before and after a step
   // ("−20", not "-20" turning into "−25" on the first click).
-  setValue('num-co', fmtNum($('num-co'), s.co_value ?? c.smu_co_magnitude ?? 0));
-  const freqCap = (rb.cpu_freq_max_mhz && rb.cpu_freq_max_mhz > 0) ? rb.cpu_freq_max_mhz : (c.cpu_freq_max_mhz > 0 ? c.cpu_freq_max_mhz : 5000);
-  // The cap switch only decides whether the value is *applied*; the input
-  // stays editable either way.
-  setValue('num-freq-cap', freqCap);
-  setSw('sw-cap', (c.cpu_freq_max_mhz ?? 0) > 0);
+  setBox('num-co', s.co_value, (v) => fmtNum($('num-co'), v));
+  // PROCFREQMAX reads 0 while no cap is set, which is a real state and not a
+  // frequency — the box shows "—" then, and the switch follows the same read.
+  const freqCap = rb.cpu_freq_max_mhz;
+  setBox('num-freq-cap', freqCap > 0 ? freqCap : null);
+  setSw('sw-cap', freqCap > 0);
   // Core parking: the read-back reports the physical core count when no parking
   // pin is configured, which is the same state as "0" (nothing limited).
   const parked = rb.active_cores;
-  setValue('num-cores', (parked == null || (rb.physical_cores && parked >= rb.physical_cores)) ? 0 : parked);
+  setBox('num-cores', (parked == null || (rb.physical_cores && parked >= rb.physical_cores)) ? 0 : parked);
   setSeg('#seg-boost', rb.boost_mode !== 0 ? 1 : 0);
   const pm = rb.power_mode;
   $$('#seg-power > div').forEach((d) => d.classList.toggle('on',
     (pm === '最佳能效' && d.dataset.v === '0') || (pm === '平衡' && d.dataset.v === '1') || (pm === '最佳性能' && d.dataset.v === '2')));
-  setValue('num-gpu-oc', '+' + (c.gpu_core_offset_mhz ?? 0));
-  setValue('num-vram-oc', '+' + (c.gpu_mem_offset_mhz ?? 0));
-  // GPU clock lock: two numeric inputs + one switch. The switch decides whether
-  // the range is applied; the inputs stay editable either way.
-  const lockMhz = c.gpu_clock_lock_mhz ?? 0;
-  const locked = lockMhz > 0;
-  setSw('sw-lock', locked);
-  setValue('num-lock-lo', c.gpu_clock_lock_min_mhz ?? 0);
-  setValue('num-lock-hi', locked ? lockMhz : 2000);
+  setBox('num-gpu-oc', s.gpu_core_offset_mhz, (v) => fmtNum($('num-gpu-oc'), v));
+  setBox('num-vram-oc', s.gpu_mem_offset_mhz, (v) => fmtNum($('num-vram-oc'), v));
+  // GPU clock lock: the firmware cannot report the applied range, so an
+  // unlocked (or not-yet-set) lock shows "—" and the switch off.
+  const lock = s.gpu_clock_lock || null;
+  setSw('sw-lock', !!lock);
+  setBox('num-lock-lo', lock ? lock.min_mhz : null);
+  setBox('num-lock-hi', lock ? lock.max_mhz : null);
   if (s.wmi) {
     const w = s.wmi;
     setValue('kb-bright', w.rgb_brightness);
@@ -467,15 +478,20 @@ async function refreshState() {
 
 // ---------------------------------------------------------------- numeric steppers
 // Boxes display a typographic minus ("−20"), so it is folded back into ASCII
-// before parsing: stripping it as if it were junk would read "−20" as +20.
+// before parsing: stripping it as if it were junk would read "−20" as +20. The
+// em dash is *not* folded — it is the "cannot be read" mark, never a sign.
 function parseNum(el) {
-  const v = parseFloat(String(el.value).replace(/[\u2212\u2013\u2014]/g, '-').replace(/[^\-0-9.]/g, ''));
+  const v = parseFloat(String(el.value).replace(/[\u2212\u2013]/g, '-').replace(/[^\-0-9.]/g, ''));
   return Number.isFinite(v) ? v : 0;
 }
 /** Clamp bound from a data-* attribute, tolerant of a missing/unparsable one. */
 function bound(box, key, fallback) {
   const v = parseFloat(box.dataset[key]);
   return Number.isFinite(v) ? v : fallback;
+}
+/** True when a box is showing the "cannot be read" mark (or nothing at all). */
+function isUnknown(el) {
+  return !el || el.value === UNKNOWN || String(el.value).trim() === '';
 }
 function fmtNum(el, v) {
   const box = el.closest('.num');
@@ -494,6 +510,10 @@ $$('.num').forEach((box) => {
     const inp = inputs[0];
     if (!inp) return;
     btn.addEventListener('click', () => {
+      // "—" means the hardware cannot report this setting. Stepping it would
+      // have to invent a starting point and then write that invention to the
+      // firmware, so the buttons stay inert until a real number is typed.
+      if (isUnknown(inp)) { note('该值无法读取，请直接输入新值', true); return; }
       const delta = btn.textContent.trim() === '−' ? -step : step;
       if (box.classList.contains('lock')) {
         // One bound per box: step it, then re-clamp the pair so the lower bound
@@ -509,7 +529,15 @@ $$('.num').forEach((box) => {
       inp.dispatchEvent(new Event('change'));
     });
   });
-  inputs.forEach((inp) => inp.addEventListener('change', () => { inp.value = fmtNum(inp, parseNum(inp)); }));
+  inputs.forEach((inp) => {
+    // "—" is a stand-in for a value that does not exist: select it on focus so
+    // typing replaces the mark instead of appending to it.
+    inp.addEventListener('focus', () => { if (isUnknown(inp)) inp.select(); });
+    inp.addEventListener('change', () => {
+      if (isUnknown(inp)) return;        // still unknown: nothing to normalise
+      inp.value = fmtNum(inp, parseNum(inp));
+    });
+  });
 });
 
 // GPU clock lock bounds. The pair is kept ordered at all times: pushing the
@@ -543,6 +571,7 @@ smu('slow', 'num-ppt-slow'); smu('fast', 'num-ppt-fast'); smu('tctl', 'num-tctl'
 // ceiling. Switching off lifts the cap (value 0 = no Procx limit).
 $('sw-cap').addEventListener('click', () => {
   const on = !$('sw-cap').classList.contains('on');
+  if (on && isUnknown($('num-freq-cap'))) { note('请先填入频率上限', true); return; }
   call('windows_power', { kind: 'freq', value: on ? Math.round(parseNum($('num-freq-cap'))) : 0 });
 });
 // Editing the value while the cap is off only stages it; the switch applies it.
@@ -555,23 +584,36 @@ $('num-cores').addEventListener('change', () => call('windows_power', { kind: 'c
 $('fan-level').addEventListener('input', () => setText('fan-level-val', $('fan-level').value));
 $('fan-level').addEventListener('change', () => call('set_fan_level', { level: Number($('fan-level').value) }));
 
-function gpuOc() { call('gpu_oc', { core: Math.round(parseNum($('num-gpu-oc'))), mem: Math.round(parseNum($('num-vram-oc'))) }); }
+function gpuOc() {
+  // NVML writes the core and memory offsets in one call, so both boxes must
+  // hold a real number; "—" means neither value is known and nothing is sent.
+  if (isUnknown($('num-gpu-oc')) || isUnknown($('num-vram-oc'))) {
+    note('GPU 超频的当前值无法读取，请分别填入核心/显存偏移', true);
+    return;
+  }
+  call('gpu_oc', { core: Math.round(parseNum($('num-gpu-oc'))), mem: Math.round(parseNum($('num-vram-oc'))) });
+}
 $('num-gpu-oc').addEventListener('change', gpuOc);
 $('num-vram-oc').addEventListener('change', gpuOc);
 
 // GPU lock: one box with two bounds + one switch that applies the range.
 function lockValues() {
+  if (isUnknown($('num-lock-lo')) || isUnknown($('num-lock-hi'))) return null;
   return setLockRange(parseNum($('num-lock-lo')), parseNum($('num-lock-hi')));
 }
 $('sw-lock').addEventListener('click', () => {
   const on = !$('sw-lock').classList.contains('on');
-  if (on) { const v = lockValues(); call('gpu_lock', { min: v.lo, max: v.hi }); }
-  else call('gpu_unlock');
+  if (on) {
+    const v = lockValues();
+    if (!v) { note('锁频范围无法读取，请先填入最小/最大频率', true); return; }
+    call('gpu_lock', { min: v.lo, max: v.hi });
+  } else call('gpu_unlock');
 });
 function lockApply() {
   // Only the switch applies; editing while off just stages the range.
   if (!$('sw-lock').classList.contains('on')) return;
   const v = lockValues();
+  if (!v) return;
   call('gpu_lock', { min: v.lo, max: v.hi }, { quiet: true });
 }
 $('num-lock-lo').addEventListener('change', lockApply);

@@ -77,10 +77,6 @@ pub enum Error {
         source: std::io::Error,
     },
 
-    /// Configuration / file I/O.
-    #[error("配置错误: {0}")]
-    Config(String),
-
     /// Value out of the safety range enforced by jlc-core.
     #[error("{what} 超出允许范围: {value} (允许 {min}..={max})")]
     OutOfRange {
@@ -165,9 +161,7 @@ pub(crate) fn ntstatus_message(raw: u32) -> String {
 
 impl fmt::Display for ElevationHint {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(
-            "需要管理员权限。请以管理员身份重新运行本程序。",
-        )
+        f.write_str("需要管理员权限。请以管理员身份重新运行本程序。")
     }
 }
 

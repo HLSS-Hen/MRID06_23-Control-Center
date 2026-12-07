@@ -14,7 +14,7 @@
 | BIOS 风扇档位 22..58 | WMI `MaxFanSpeed` + `MaxFanSpeedSwitch` | `jiaolong fan set/auto` | ✅（22/42/58 实测转速变化） |
 | 风扇转速读取 | WMI `CPUGPUFanSpeed` | `jiaolong fan get` | ✅ |
 | EC 风扇曲线（泄漏协议） | 每秒写 EC `0xC83C/0xC83D/0xB20` | —（已移除） | ❌（本机 EC 写入不驱动风扇，满载复测 42–58 档转速恒 5750–5780） |
-| 每模式风扇档位记忆 | `AppSettings.json` 三个字段 | `Config::fan_level_for_mode` | ✅（逻辑） |
+| 每模式风扇档位记忆 | `AppSettings.json` 三个字段 | 读固件 `MaxFanSpeed`（不自行记录） | ✅ |
 | SPL / SPPT 功耗限制 | WMI `CPUPower` {2,w}/{3,w} | —（已移除，改用 SMU slow/fast） | ❌ |
 | 温度墙 | WMI `CPUPower` {4,t} | —（已移除，改用 SMU Tctl） | ❌ |
 | 自定义模式开关 | WMI `CPUPower` {0/1} | —（已移除） | ❌ |
@@ -55,7 +55,7 @@
 | 层 | 社区版 | jiaolong-rs |
 |----|--------|-------------|
 | UI | WPF + MaterialDesign（单窗口 + 托盘） | CLI（`jlc-cli`）+ Tauri 图形界面（`jlc-gui`，WebView2，覆盖全部控制/监控） |
-| 状态 | 程序目录 `AppSettings.json` + base64 `AppMachineInfo` | `%ProgramData%\jiaolong-rs\config.json` |
+| 状态 | 程序目录 `AppSettings.json` + base64 `AppMachineInfo` | 不落盘：每项都读固件/OS，读不到的显示 `—` |
 | WMI | 同步 `ManagementObject.InvokeMethod` | `wmi` crate + `IWbemClassObject` 原始字节数组 |
 | EC | WinRing0 `WriteIoPortByte`（无安全检查） | 不访问（实测无效，已移除） |
 | SMU | WinRing0 PCI 0xB8/0xBC + 自实现握手 | PawnIO `RyzenSMU`（RSMU ioctl + MP1 寄存器） |

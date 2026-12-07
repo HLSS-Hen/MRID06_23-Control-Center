@@ -43,11 +43,6 @@ impl FanController {
         self.wmi.set_max_fan_switch(crate::wmi::SwitchState::On)?;
         self.wmi.set_max_fan_level(level)
     }
-
-    /// Applies the fan level saved for a given mode byte.
-    pub fn apply_mode_level(&self, mode: u8, cfg: &crate::config::Config) -> Result<()> {
-        self.set_bios_level(cfg.fan_level_for_mode(mode))
-    }
 }
 
 #[cfg(test)]

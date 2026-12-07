@@ -46,6 +46,12 @@ SHA256    : {sha}
   opt-level = 3, lto = "thin", strip = true      ← 验收期间的快速配置
   定稿时改成 lto = "fat" + codegen-units = 1 + panic = "abort"
 
+状态（没有配置文件）
+  程序不保存任何设置：不写 config.json、不写注册表、启动不重放上次的值。
+  界面上的数字都是当场从固件/OS 读回来的；SMU 的 Tctl/CO、NVML 的偏移与锁频
+  没有读回命令（本机 GetClockOffsets 返回 UNSUPPORTED），这几格显示 - ，
+  只有本次会话里写过的值才会显示出来。
+
 重新构建
   python tools/build-ui.py        # 只有改了界面时才需要
   cargo build --release -p jlc-gui
@@ -75,14 +81,21 @@ def main():
     dist = os.path.join(ROOT, "dist")
     os.makedirs(dist, exist_ok=True)
     dst = os.path.join(dist, EXE)
-    try:
-        shutil.copyfile(src, dst)
-    except PermissionError:
-        # dist/<exe> is the copy currently running; stop it (one UAC prompt) and
-        # retry, otherwise Windows keeps the image locked.
-        print("dist copy is running, stopping it first …")
-        sibling("relaunch-gui.py", "--kill")
-        shutil.copyfile(src, dst)
+    src_bytes = open(src, "rb").read()
+    src_sha = hashlib.sha256(src_bytes).hexdigest()
+    if os.path.exists(dst) and hashlib.sha256(open(dst, "rb").read()).hexdigest() == src_sha:
+        # Same image already published: leave the running copy alone (and skip
+        # the UAC prompt that stopping it would need).
+        print("dist copy is already this exact build, keeping it")
+    else:
+        try:
+            shutil.copyfile(src, dst)
+        except PermissionError:
+            # dist/<exe> is the copy currently running; stop it (one UAC prompt)
+            # and retry, otherwise Windows keeps the image locked.
+            print("dist copy is running, stopping it first …")
+            sibling("relaunch-gui.py", "--kill")
+            shutil.copyfile(src, dst)
 
     data = open(dst, "rb").read()
     sha = hashlib.sha256(data).hexdigest().upper()

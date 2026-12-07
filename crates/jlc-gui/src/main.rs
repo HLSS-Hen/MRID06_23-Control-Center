@@ -19,7 +19,6 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use jlc_core::config::Config;
 use jlc_core::gpu::Nvml;
 use jlc_core::pawnio::PawnIoProvider;
 use jlc_core::smu::Smu;
@@ -70,6 +69,45 @@ fn is_active() -> bool {
 static PROVIDER: Mutex<Option<PawnIoProvider>> = Mutex::new(None);
 /// SMU version never changes at runtime: query it once.
 static SMU_VERSION: std::sync::OnceLock<Option<u32>> = std::sync::OnceLock::new();
+
+/// What *this process* has written to firmware/driver since it started, for the
+/// handful of settings that have no read-back command (Curve Optimizer, Tctl
+/// limit, NVML clock offsets, GPU clock lock).
+///
+/// Nothing is persisted and nothing is replayed on start: a fresh launch reports
+/// all of these as unknown, which is the truth — the machine may be running the
+/// BIOS defaults or a value applied by an earlier session, and the hardware will
+/// not say which.
+static APPLIED: Mutex<Applied> = Mutex::new(Applied::new());
+
+#[derive(Clone, Copy, Default)]
+struct Applied {
+    tctl_temp_c: Option<u32>,
+    co: Option<i32>,
+    gpu_core_offset_mhz: Option<i32>,
+    gpu_mem_offset_mhz: Option<i32>,
+    gpu_clock_lock: Option<(u32, u32)>,
+}
+
+impl Applied {
+    const fn new() -> Self {
+        Self {
+            tctl_temp_c: None,
+            co: None,
+            gpu_core_offset_mhz: None,
+            gpu_mem_offset_mhz: None,
+            gpu_clock_lock: None,
+        }
+    }
+}
+
+fn applied() -> Applied {
+    *APPLIED.lock().unwrap()
+}
+
+fn record_applied(f: impl FnOnce(&mut Applied)) {
+    f(&mut APPLIED.lock().unwrap());
+}
 
 fn with_provider<T>(f: impl FnOnce(&mut PawnIoProvider) -> T) -> T {
     let mut guard = PROVIDER.lock().unwrap();
@@ -165,17 +203,27 @@ struct StateSnapshot {
     platform: PlatformInfo,
     cpu: CpuInfo,
     wmi: Option<WmiInfo>,
-    /// Values read back from the OS/firmware; the forms prefer these over the config file.
+    /// Values read back from the OS/firmware; the forms prefer these over anything else.
     live_readback: LiveReadback,
     /// Limits the SMU firmware is enforcing right now. Read only here (on load
     /// and after an action), never in the 1 s poll, so the CPU form always
     /// reflects what the BIOS last applied for the active performance mode.
     smu_limits: Option<SmuLimitsInfo>,
-    /// Tctl limit and Curve Optimizer as the firmware reports them.
+    /// Settings with no read-back command: `null` means "unknown", never a value
+    /// remembered from an earlier run.
     tctl_limit: Option<u32>,
     co_value: Option<i32>,
-    config: Config,
+    gpu_core_offset_mhz: Option<i32>,
+    gpu_mem_offset_mhz: Option<i32>,
+    gpu_clock_lock: Option<GpuLockState>,
     warnings: Vec<String>,
+}
+
+/// A GPU clock lock applied by this session (`null` when unknown).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+struct GpuLockState {
+    min_mhz: u32,
+    max_mhz: u32,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -321,7 +369,6 @@ fn build_state() -> StateSnapshot {
     let mut snap = StateSnapshot {
         version: jlc_core::VERSION.to_string(),
         pawnio_installed: jlc_core::status::pawnio_installed(),
-        config: Config::load_or_default(&Config::default_path()).unwrap_or_default(),
         ..StateSnapshot::default()
     };
 
@@ -424,8 +471,13 @@ fn build_state() -> StateSnapshot {
         // best available truth.
         snap.smu_limits = collect_smu_limits();
     }
-    snap.tctl_limit = Some(snap.config.tctl_temp_c).filter(|&v| v > 0);
-    snap.co_value = Some(snap.config.smu_co_magnitude as i32);
+    snap.tctl_limit = applied().tctl_temp_c;
+    snap.co_value = applied().co;
+    snap.gpu_core_offset_mhz = applied().gpu_core_offset_mhz;
+    snap.gpu_mem_offset_mhz = applied().gpu_mem_offset_mhz;
+    snap.gpu_clock_lock = applied()
+        .gpu_clock_lock
+        .map(|(min_mhz, max_mhz)| GpuLockState { min_mhz, max_mhz });
 
     snap.warnings = warnings;
     snap
@@ -462,10 +514,6 @@ fn clear_log() {
             log.clear();
         }
     }
-}
-
-fn save_config(cfg: &Config) -> Result<(), String> {
-    cfg.save(&Config::default_path()).map_err(|e| e.to_string())
 }
 
 fn parse_mode(mode: &str) -> std::result::Result<PerformanceMode, String> {
@@ -512,18 +560,7 @@ fn switch_mode(mode: PerformanceMode) -> Result<String, String> {
         let (clamped, adjusted) = jlc_core::fan::clamp_bios_level(mode, current);
         if adjusted {
             match wmi.set_max_fan_level(clamped) {
-                Ok(()) => {
-                    let path = Config::default_path();
-                    if let Ok(mut cfg) = Config::load_or_default(&path) {
-                        match mode.as_byte() {
-                            1 => cfg.fastest_fan_level = clamped,
-                            2 => cfg.playing_fan_level = clamped,
-                            _ => cfg.work_fan_level = clamped,
-                        }
-                        let _ = save_config(&cfg);
-                    }
-                    format!("，风扇档位 {current} → {clamped}")
-                }
+                Ok(()) => format!("，风扇档位 {current} → {clamped}"),
                 Err(e) => format!("，风扇档位夹值失败: {e}"),
             }
         } else {
@@ -551,13 +588,6 @@ fn set_fan_level(level: u8) -> Result<String, String> {
     wmi.set_max_fan_switch(SwitchState::On)
         .map_err(|e| e.to_string())?;
     wmi.set_max_fan_level(level).map_err(|e| e.to_string())?;
-    let mut cfg = Config::load_or_default(&Config::default_path()).unwrap_or_default();
-    match mode.as_byte() {
-        1 => cfg.fastest_fan_level = level,
-        2 => cfg.playing_fan_level = level,
-        _ => cfg.work_fan_level = level,
-    }
-    save_config(&cfg)?;
     if adjusted {
         let (lo, hi) = mode.fan_window();
         Ok(format!(
@@ -592,36 +622,31 @@ fn fan_auto() -> Result<String, String> {
 fn smu_apply(kind: String, value: i32) -> Result<String, String> {
     let mut provider = PawnIoProvider::new();
     let smu = Smu::new(&mut provider).map_err(|e| e.to_string())?;
-    let path = Config::default_path();
-    let mut cfg = Config::load_or_default(&path).unwrap_or_default();
     let msg = match kind.as_str() {
         "slow" => {
             let v = jlc_core::safety::check_smu_ppt(value as u32).map_err(|e| e.to_string())?;
             jlc_core::smu::set_slow_limit(&smu, v).map_err(|e| e.to_string())?;
-            cfg.smu_slow_limit_w = v;
             format!("SMU slow-limit = {v} W")
         }
         "fast" => {
             let v = jlc_core::safety::check_smu_ppt(value as u32).map_err(|e| e.to_string())?;
             jlc_core::smu::set_fast_limit(&smu, v).map_err(|e| e.to_string())?;
-            cfg.smu_fast_limit_w = v;
             format!("SMU fast-limit = {v} W")
         }
         "tctl" => {
             let v = jlc_core::safety::check_smu_tctl(value as u32).map_err(|e| e.to_string())?;
             jlc_core::smu::set_tctl_temp(&smu, v).map_err(|e| e.to_string())?;
-            cfg.tctl_temp_c = v;
+            record_applied(|a| a.tctl_temp_c = Some(v));
             format!("SMU Tctl = {v} °C")
         }
         "co" => {
             let v = jlc_core::safety::check_co(value).map_err(|e| e.to_string())?;
             jlc_core::smu::set_curve_optimizer(&smu, v).map_err(|e| e.to_string())?;
-            cfg.smu_co_magnitude = v;
+            record_applied(|a| a.co = Some(v));
             format!("Curve Optimizer = {v:+}（负值=降压）")
         }
         other => return Err(format!("未知 SMU 操作 {other}")),
     };
-    save_config(&cfg)?;
     std::thread::sleep(std::time::Duration::from_millis(250));
     Ok(msg)
 }
@@ -644,33 +669,22 @@ fn windows_power(kind: String, value: u32) -> Result<String, String> {
         }
         "freq" => {
             jlc_core::power::set_max_cpu_freq(value).map_err(|e| e.to_string())?;
-            let mut cfg = Config::load_or_default(&Config::default_path()).unwrap_or_default();
-            cfg.cpu_freq_max_mhz = value;
-            let _ = save_config(&cfg);
             Ok(format!("CPU 频率上限 = {value} MHz (0=不限)"))
         }
         "boost" => {
             jlc_core::power::set_boost_mode(value != 0).map_err(|e| e.to_string())?;
-            let mut cfg = Config::load_or_default(&Config::default_path()).unwrap_or_default();
-            cfg.boost_enabled = value != 0;
-            let _ = save_config(&cfg);
             Ok(format!("睿频 = {}", if value != 0 { "开" } else { "关" }))
         }
         "cores" => {
             let physical = jlc_core::device::physical_cores();
-            let mut cfg = Config::load_or_default(&Config::default_path()).unwrap_or_default();
             if value == 0 {
                 jlc_core::power::restore_active_cores().map_err(|e| e.to_string())?;
-                cfg.active_cores = 0;
-                let _ = save_config(&cfg);
                 Ok("已恢复所有核心".into())
             } else {
                 if value > physical {
                     return Err(format!("超过物理核心数 {physical}"));
                 }
                 jlc_core::power::set_active_cores(value, physical).map_err(|e| e.to_string())?;
-                cfg.active_cores = value;
-                let _ = save_config(&cfg);
                 Ok(format!("核心限制 = {value}/{physical}"))
             }
         }
@@ -687,10 +701,10 @@ fn gpu_oc(core: i32, mem: i32) -> Result<String, String> {
     let nvml = Nvml::load().map_err(|e| e.to_string())?;
     nvml.set_clock_offsets(core, mem)
         .map_err(|e| e.to_string())?;
-    let mut cfg = Config::load_or_default(&Config::default_path()).unwrap_or_default();
-    cfg.gpu_core_offset_mhz = core;
-    cfg.gpu_mem_offset_mhz = mem;
-    let _ = save_config(&cfg);
+    record_applied(|a| {
+        a.gpu_core_offset_mhz = Some(core);
+        a.gpu_mem_offset_mhz = Some(mem);
+    });
     Ok(format!("GPU 偏移 core={core} MHz mem={mem} MHz"))
 }
 
@@ -704,10 +718,7 @@ fn gpu_lock(min: Option<u32>, max: u32) -> Result<String, String> {
     let nvml = Nvml::load().map_err(|e| e.to_string())?;
     nvml.lock_graphics_clock(min, max)
         .map_err(|e| e.to_string())?;
-    let mut cfg = Config::load_or_default(&Config::default_path()).unwrap_or_default();
-    cfg.gpu_clock_lock_mhz = max;
-    cfg.gpu_clock_lock_min_mhz = min;
-    let _ = save_config(&cfg);
+    record_applied(|a| a.gpu_clock_lock = Some((min, max)));
     Ok(format!("GPU 锁频 {min}..{max} MHz"))
 }
 
@@ -716,10 +727,7 @@ fn gpu_unlock() -> Result<String, String> {
     let nvml = Nvml::load().map_err(|e| e.to_string())?;
     nvml.reset_graphics_clock().map_err(|e| e.to_string())?;
     let _ = nvml.reset_memory_clock();
-    let mut cfg = Config::load_or_default(&Config::default_path()).unwrap_or_default();
-    cfg.gpu_clock_lock_mhz = 0;
-    cfg.gpu_clock_lock_min_mhz = 0;
-    let _ = save_config(&cfg);
+    record_applied(|a| a.gpu_clock_lock = None);
     Ok("已解除 GPU 频率锁".into())
 }
 
@@ -823,20 +831,19 @@ fn rgb_set(brightness: Option<u8>, color: Option<String>) -> Result<String, Stri
         None => None,
     };
 
-    let mut cfg = Config::load_or_default(&Config::default_path()).unwrap_or_default();
+    // Brightness is only written when asked for; otherwise the firmware's own
+    // value is preserved — and if that cannot be read, say so instead of
+    // guessing (nothing is remembered from an earlier run).
     let level = match brightness {
         Some(v) => v.min(3),
-        None => wmi.rgb_brightness().unwrap_or(cfg.rgb_brightness).min(3),
+        None => wmi
+            .rgb_brightness()
+            .map_err(|e| format!("读取当前背光亮度失败: {e}"))?
+            .min(3),
     };
 
     wmi.rgb_set_state(level, parsed)
         .map_err(|e| e.to_string())?;
-
-    cfg.rgb_brightness = level;
-    if let Some((r, g, b)) = parsed {
-        cfg.rgb_color = [r, g, b];
-    }
-    let _ = save_config(&cfg);
 
     // Report the firmware's state, not the request.
     let (actual_level, (r, g, b)) = wmi.rgb_state().map_err(|e| e.to_string())?;
