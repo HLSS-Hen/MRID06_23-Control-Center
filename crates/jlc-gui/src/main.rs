@@ -888,8 +888,6 @@ fn reboot_now() -> Result<String, String> {
     Ok("系统将在 2 秒后重启".into())
 }
 
-/// Tray icon with a three-entry mode submenu and "退出". Uses the same
-/// `switch_mode` as the window so the fan clamp applies to both paths.
 /// Paints the window frame (title bar + border) dark, leaving the page's own
 /// colour scheme untouched.
 ///
@@ -915,68 +913,91 @@ fn apply_dark_title_bar(window: &tauri::WebviewWindow) {
     }
 }
 
-/// Name of the scheduled task that launches the GUI at logon.
-const AUTOSTART_TASK: &str = "jiaolong-gui";
-
-fn run_quiet(program: &str, args: &[String]) -> std::io::Result<std::process::ExitStatus> {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    std::process::Command::new(program)
-        .args(args)
-        .creation_flags(CREATE_NO_WINDOW)
-        .status()
+/// Icon frames are addressed by size, so the ICO is parsed here instead of
+/// going through the shell (`PrivateExtractIcons` also picks a frame, but it
+/// brings a file path, a DPI guess and a `Win32_UI_Shell` dependency along).
+fn ico_frame(ico: &[u8], size: u32) -> Option<&[u8]> {
+    let read16 = |at: usize| -> Option<u16> {
+        ico.get(at..at + 2)
+            .map(|b| u16::from_le_bytes([b[0], b[1]]))
+    };
+    let read32 = |at: usize| -> Option<u32> {
+        ico.get(at..at + 4)
+            .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+    };
+    if read16(2)? != 1 {
+        return None; // 1 = icon, 2 = cursor
+    }
+    let count = read16(4)? as usize;
+    let mut best: Option<((u32, u32), &[u8])> = None;
+    for i in 0..count {
+        let entry = 6 + i * 16;
+        // 0 means 256 for both axes.
+        let width = match ico.get(entry) {
+            Some(&0) => 256,
+            Some(&w) => w as u32,
+            None => return None,
+        };
+        let len = read32(entry + 8)? as usize;
+        let offset = read32(entry + 12)? as usize;
+        let data = ico.get(offset..offset + len)?;
+        // Prefer an exact match, then the smallest frame that is still larger
+        // than the request, and only then the biggest frame available.
+        let rank = if width == size {
+            (0, width)
+        } else if width > size {
+            (1, width)
+        } else {
+            (2, u32::MAX - width)
+        };
+        if best.is_none_or(|(b, _)| rank < b) {
+            best = Some((rank, data));
+        }
+    }
+    best.map(|(_, data)| data)
 }
 
-/// Autostart goes through Task Scheduler rather than the `Run` key: this
-/// executable requires administrator rights, and a `Run` entry would pop a UAC
-/// prompt at every logon, whereas a task with `/RL HIGHEST` starts silently.
-fn autostart_enabled() -> bool {
-    run_quiet(
-        "schtasks",
-        &["/Query".into(), "/TN".into(), AUTOSTART_TASK.into()],
-    )
-    .map(|s| s.success())
-    .unwrap_or(false)
+/// HICON built from an exact-size frame of the embedded `icon.ico`.
+fn hicon_from_ico(size: u32) -> Option<windows::Win32::UI::WindowsAndMessaging::HICON> {
+    use windows::Win32::UI::WindowsAndMessaging::{CreateIconFromResourceEx, IMAGE_FLAGS};
+
+    let frame = ico_frame(include_bytes!("../icons/icon.ico"), size)?;
+    // A zero width/height means "use the bitmap's own size", i.e. no resample.
+    // `dwver` 0x00030000 asks for the Vista+ layout that carries an alpha
+    // channel; without it Windows falls back to the AND mask for transparency.
+    unsafe { CreateIconFromResourceEx(frame, true, 0x0003_0000, 0, 0, IMAGE_FLAGS(0)) }.ok()
 }
 
-fn set_autostart(enable: bool) -> Result<(), String> {
-    if enable {
-        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        // `--tray` starts hidden: an autostart entry should not steal focus.
-        let command = format!("\"{}\" --tray", exe.display());
-        run_quiet(
-            "schtasks",
-            &[
-                "/Create".into(),
-                "/TN".into(),
-                AUTOSTART_TASK.into(),
-                "/TR".into(),
-                command,
-                "/SC".into(),
-                "ONLOGON".into(),
-                "/RL".into(),
-                "HIGHEST".into(),
-                "/F".into(),
-            ],
-        )
-        .map_err(|e| format!("schtasks 调用失败: {e}"))?
-        .success()
-        .then_some(())
-        .ok_or_else(|| "创建开机自启动任务失败".to_string())
-    } else {
-        run_quiet(
-            "schtasks",
-            &[
-                "/Delete".into(),
-                "/TN".into(),
-                AUTOSTART_TASK.into(),
-                "/F".into(),
-            ],
-        )
-        .map_err(|e| format!("schtasks 调用失败: {e}"))?
-        .success()
-        .then_some(())
-        .ok_or_else(|| "删除开机自启动任务失败".to_string())
+/// Hands the window the icons Windows asks for by size: `ICON_SMALL` for the
+/// title bar, the taskbar button and Task Manager, `ICON_BIG` for Alt+Tab and
+/// any shell that owns a big slot.
+fn apply_window_icon(window: &tauri::WebviewWindow) {
+    use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, ICON_BIG, ICON_SMALL, WM_SETICON};
+
+    let Ok(handle) = window.hwnd() else { return };
+    let hwnd = HWND(handle.0);
+
+    // The window is DPI-scaled, so the shell wants 16 and 32 *logical* pixels.
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let small = (16.0 * scale).round() as u32;
+    let big = (32.0 * scale).round() as u32;
+
+    for (kind, size) in [(ICON_SMALL, small), (ICON_BIG, big)] {
+        let Some(icon) = hicon_from_ico(size) else {
+            log("warn", format!("缺少 {size}px 图标资源"));
+            continue;
+        };
+        // Deliberately leaked: the window keeps the handle for its whole life,
+        // and it is still in use when this function returns.
+        unsafe {
+            SendMessageW(
+                hwnd,
+                WM_SETICON,
+                Some(WPARAM(kind as usize)),
+                Some(LPARAM(icon.0 as isize)),
+            );
+        }
     }
 }
 
@@ -1006,6 +1027,8 @@ fn taskbar_uses_light_theme() -> bool {
     value != 0
 }
 
+/// Tray icon with a three-entry mode submenu and "退出". Uses the same
+/// `switch_mode` as the window so the fan clamp applies to both paths.
 fn setup_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
     use tauri::menu::{Menu, MenuItem, SubmenuBuilder};
     use tauri::tray::TrayIconBuilder;
@@ -1045,19 +1068,8 @@ fn setup_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
         )?)
         .build()?;
     let show = MenuItem::with_id(app, "show", "打开主界面", true, None::<&str>)?;
-    let autostart = tauri::menu::CheckMenuItem::with_id(
-        app,
-        "autostart",
-        "开机自启动",
-        true,
-        autostart_enabled(),
-        None::<&str>,
-    )?;
-    // The menu-event handler is `Fn`, so it cannot mutate captured state; a
-    // clone of the item is enough to flip the tick mark afterwards.
-    let autostart_item = autostart.clone();
     let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&show, &autostart, &mode_menu, &quit])?;
+    let menu = Menu::with_items(app, &[&show, &mode_menu, &quit])?;
 
     let tray = TrayIconBuilder::with_id("main")
         .icon(icon)
@@ -1087,22 +1099,6 @@ fn setup_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
                 },
             ),
             "show" => show_main(app),
-            "autostart" => {
-                let enable = !autostart_enabled();
-                match set_autostart(enable) {
-                    Ok(()) => log(
-                        "info",
-                        if enable {
-                            "已启用开机自启动"
-                        } else {
-                            "已关闭开机自启动"
-                        },
-                    ),
-                    Err(e) => log("err", format!("开机自启动设置失败: {e}")),
-                }
-                // Reflect what actually happened, not what was requested.
-                let _ = autostart_item.set_checked(autostart_enabled());
-            }
             "quit" => app.exit(0),
             _ => {}
         })
@@ -1168,13 +1164,8 @@ fn main() {
             use tauri::Manager;
             setup_tray(app.handle())?;
             if let Some(w) = app.get_webview_window("main") {
+                apply_window_icon(&w);
                 apply_dark_title_bar(&w);
-                // `--tray` (used by the autostart task) starts silently in the
-                // notification area instead of stealing focus at logon.
-                if std::env::args().any(|a| a == "--tray") {
-                    set_active(false);
-                    let _ = w.hide();
-                }
             }
             Ok(())
         })
