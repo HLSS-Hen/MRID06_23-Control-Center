@@ -44,7 +44,8 @@ v0.3.10.0）的全部硬件功能。
 ```powershell
 cd jiaolong-rs
 cargo build --release -p jlc-gui
-# 产物: target\release\蛟龙控制中心.exe
+# 产物: target\release\MRID6_23_Control_center.exe
+# 发布: copy "target\release\MRID6_23_Control_center.exe" "dist\MRID6_23 Control center.exe"
 ```
 
 Rust 1.82+ / MSVC 工具链即可，无其他系统依赖。仓库内嵌了 4 个官方签名 PawnIO
@@ -63,7 +64,7 @@ cargo build --release -p jlc-gui
 
 ## 使用
 
-图形界面是唯一的入口：双击 `蛟龙控制中心.exe`（清单要求管理员权限，会弹一次 UAC），
+图形界面是唯一的入口：双击 `MRID6_23 Control center.exe`（清单要求管理员权限，会弹一次 UAC），
 所有控制与监控都在这个窗口里，从托盘菜单可以切换性能模式或退出。
 
 > 早期版本的 `jiaolong.exe` 命令行已移除。它所调用的全部能力都在 `jlc-core` 里，
@@ -75,10 +76,11 @@ cargo build --release -p jlc-gui
 ```powershell
 cd jiaolong-rs
 cargo build --release -p jlc-gui
-# 产物: target\release\蛟龙控制中心.exe
+# 产物: target\release\MRID6_23_Control_center.exe
+# 发布: copy "target\release\MRID6_23_Control_center.exe" "dist\MRID6_23 Control center.exe"
 ```
 
-`蛟龙控制中心.exe` 是一个 Tauri（WebView2）窗口，覆盖全部功能：
+`MRID6_23 Control center.exe` 是一个 Tauri（WebView2）窗口，覆盖全部功能：
 
 * **监控**：CPU 温度/当前频率/封装功耗/SMU、风扇转速与档位、
   GPU 温度/频率/功耗/显存/占用率、CPU 实时功耗墙（STAPM / PPT fast / PPT slow）、

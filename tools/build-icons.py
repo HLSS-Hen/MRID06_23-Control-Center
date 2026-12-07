@@ -38,6 +38,10 @@ OUT_TRAY_LIGHT = os.path.join(ICONS, "tray-light.png")
 ICO_SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256]
 PNG_FRAME_FROM = 256  # 256 px 用 PNG 帧，其余用 BMP 帧
 
+# 16/20 px 直接绘制会把描边和形状细节挤成一团黑块，改由 24 px 帧等比缩小，
+# 观感和 24+ 一致（已验证：比在 16 px 上重画清楚得多）。
+DOWNSCALE_FROM = {16: 24, 20: 24}
+
 src = Image.open(SRC)
 src.size = max(src.info.get("sizes") or [src.size])
 src.load()
@@ -105,15 +109,18 @@ def stroke_for(size: int) -> float:
     """1px 描边只在 >=32px 成立；更小的尺寸必须按比例加粗，否则整块糊掉。"""
     if size >= 32:
         return 1.0
-    if size >= 24:
-        return 1.5
-    return 2.0
+    return 1.5
 
 
 def write_ico(path: str, sizes: list[int]) -> None:
     frames = []
     for s in sizes:
-        im = mark(s, (255, 255, 255), stroke=(0, 0, 0), stroke_px=stroke_for(s))
+        source = DOWNSCALE_FROM.get(s)
+        if source is not None:
+            im = mark(source, (255, 255, 255), stroke=(0, 0, 0),
+                      stroke_px=stroke_for(source)).resize((s, s), Image.LANCZOS)
+        else:
+            im = mark(s, (255, 255, 255), stroke=(0, 0, 0), stroke_px=stroke_for(s))
         if s >= PNG_FRAME_FROM:
             buf = io.BytesIO()
             im.save(buf, format="PNG", optimize=True)

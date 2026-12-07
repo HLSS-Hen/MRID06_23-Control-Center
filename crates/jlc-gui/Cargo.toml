@@ -12,7 +12,8 @@ description = "Tauri UI for jiaolong-rs: control and monitor the MECHREVO JiaoLo
 # harnesses for this binary: they would try to execute the elevated image from a
 # plain `cargo test` and fail. The library tests in `jlc-core` still run.
 [[bin]]
-name = "蛟龙控制中心"
+# cargo 不允许 bin 名含空格；发布时改名为 "MRID6_23 Control center.exe"
+name = "MRID6_23_Control_center"
 path = "src/main.rs"
 test = false
 bench = false

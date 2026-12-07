@@ -7,7 +7,7 @@
 | `build-ui.py` | 生成 `crates/jlc-gui/ui/index.html`（页面模板 + 内联 CSS） | 仅 Python |
 | `build-icons.py` | 由 `icons/mechrevo-favicon.ico` 生成 `icon.png` / `icon.ico` / `tray*.png` | Pillow |
 | `build-css.py` | 重新编译 `ui-src/tailwind.css`（**仅当页面新增 class 时**才需要） | Node + `@tailwindcss/cli` |
-| `shoot-gui.py` | 启动 `dist/蛟龙控制中心.exe` 并截图，用于真机验收 | Pillow |
+| `shoot-gui.py` | 启动 `dist/MRID6_23 Control center.exe` 并截图，用于真机验收 | Pillow |
 
 ## 页面与样式的分工
 
@@ -35,7 +35,7 @@ python tools/build-ui.py
 
 ```bash
 cargo build --release -p jlc-gui
-copy target\release\蛟龙控制中心.exe dist\
+copy "target\release\MRID6_23_Control_center.exe" "dist\MRID6_23 Control center.exe"
 ```
 
 > 改了 `icons/` 里的图标后，`cargo build` 不一定重新嵌入 exe 资源（tauri-build 会缓存）。

@@ -1,0 +1,6 @@
+可执行文件名改为 MRID6_23 Control center，修小尺寸图标
+
+- cargo bin 名不允许含空格：编译为 MRID6_23_Control_center，发布时改名带空格
+- 16/20px 图标帧改为由 24px 帧等比缩小；直接在小尺寸上画描边会糊成黑块
+  任务管理器子进程行用的就是 16px，之前那个花屏图标就是这个原因
+- 图标资源改动后必须 cargo clean -p jlc-gui 才会重新嵌入，已写入 tools/README
